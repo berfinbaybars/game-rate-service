@@ -1,0 +1,26 @@
+import {
+	IsInt,
+	IsOptional,
+	IsString,
+	Max,
+	MaxLength,
+	Min,
+} from 'class-validator';
+
+export class UpdateDeveloperDto {
+	@IsOptional()
+	@IsString()
+	@MaxLength(255)
+	name?: string;
+
+	@IsOptional()
+	@IsInt()
+	@Min(1800)
+	@Max(new Date().getFullYear())
+	founded_year?: number;
+
+	@IsOptional()
+	@IsString()
+	@MaxLength(500)
+	bio?: string;
+}

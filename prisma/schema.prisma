@@ -1,0 +1,187 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum ReviewVoteType {
+  LIKE
+  DISLIKE
+}
+
+model Game {
+  id          Int    @id @default(autoincrement())
+  title       String    @db.VarChar(255)
+  release_date DateTime? @db.Date
+  description String?   @db.Text
+  developer_id Int?   @map("developer_id")
+  publisher_id Int?   @map("publisher_id")
+  created_at   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updated_at   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  developer     Developer?   @relation(fields: [developer_id], references: [id], onDelete: SetNull)
+  publisher     Publisher?   @relation(fields: [publisher_id], references: [id], onDelete: SetNull)
+  genres        GameGenre[]
+  platforms     GamePlatform[]
+  reviews       Review[]
+
+  @@index([developer_id])
+  @@index([publisher_id])
+  @@index([release_date])
+  @@map("games")
+}
+
+model User {
+  id        Int    @id @default(autoincrement())
+  username  String    @unique @db.VarChar(50)
+  email     String    @unique @db.VarChar(255)
+  // Owned by the gateway authentication service. Do not return this value from any API.
+  password_hash String  @map("password_hash") @db.VarChar(255)
+  bio       String?   @db.Text
+  avatar_url String?   @map("avatar_url") @db.VarChar(500)
+  created_at DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updated_at DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  reviews     Review[]
+  review_votes UserReviewPoint[]
+  auths       Auth[]
+
+  @@map("users")
+}
+
+model Auth {
+  id          Int   @id @default(autoincrement())
+  user_id      Int   @map("user_id")
+  auth_key_hash String   @unique @map("auth_key_hash") @db.VarChar(64)
+  expires_at   DateTime @map("expires_at") @db.Timestamptz(6)
+  created_at   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updated_at   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id])
+  @@index([expires_at])
+  @@map("auths")
+}
+
+model Developer {
+  id          Int    @id @default(autoincrement())
+  name        String    @unique @db.VarChar(255)
+  founded_year Int?      @map("founded_year")
+  bio         String?   @db.VarChar(500)
+  created_at   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updated_at   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  games Game[]
+
+  @@map("developers")
+}
+
+model Publisher {
+  id          Int    @id @default(autoincrement())
+  name        String    @unique @db.VarChar(255)
+  founded_year Int?      @map("founded_year")
+  bio         String?   @db.VarChar(500)
+  created_at   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updated_at   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  games Game[]
+
+  @@map("publishers")
+}
+
+model Genre {
+  id          Int    @id @default(autoincrement())
+  name        String    @unique @db.VarChar(100)
+  description String?   @db.Text
+  created_at   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updated_at   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  games GameGenre[]
+
+  @@map("genres")
+}
+
+model Platform {
+  id           Int    @id @default(autoincrement())
+  name         String    @unique @db.VarChar(100)
+  manufacturer String?   @db.VarChar(100)
+  release_year  Int?      @map("release_year")
+  platform_type String?   @map("platform_type") @db.VarChar(50)
+  created_at    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updated_at    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  games GamePlatform[]
+
+  @@map("platforms")
+}
+
+model GameGenre {
+  id        Int   @id @default(autoincrement())
+  game_id    Int   @map("game_id")
+  genre_id   Int   @map("genre_id")
+  is_primary Boolean  @default(false) @map("is_primary")
+  created_at DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updated_at DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  game  Game  @relation(fields: [game_id], references: [id], onDelete: Cascade)
+  genre Genre @relation(fields: [genre_id], references: [id], onDelete: Cascade)
+
+  @@unique([game_id, genre_id])
+  @@index([genre_id])
+  @@map("game_genres")
+}
+
+model GamePlatform {
+  id          Int    @id @default(autoincrement())
+  game_id      Int    @map("game_id")
+  platform_id  Int    @map("platform_id")
+  release_date DateTime? @map("release_date") @db.Date
+  created_at   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updated_at   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  game     Game     @relation(fields: [game_id], references: [id], onDelete: Cascade)
+  platform Platform @relation(fields: [platform_id], references: [id], onDelete: Cascade)
+
+  @@unique([game_id, platform_id])
+  @@index([platform_id])
+  @@map("game_platforms")
+}
+
+model Review {
+  id             Int   @id @default(autoincrement())
+  game_id         Int   @map("game_id")
+  user_id         Int   @map("user_id")
+  rating         Decimal  @db.Decimal(3, 2)
+  content        String?  @db.Text
+  vote_score      Int      @default(0) @map("vote_score")
+  created_at      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updated_at      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  game  Game @relation(fields: [game_id], references: [id], onDelete: Cascade)
+  user  User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  votes UserReviewPoint[]
+
+  @@unique([game_id, user_id])
+  @@index([user_id])
+  @@map("reviews")
+}
+
+model UserReviewPoint {
+  id        Int         @id @default(autoincrement())
+  review_id  Int         @map("review_id")
+  user_id    Int         @map("user_id")
+  vote_type  ReviewVoteType @map("vote_type")
+  created_at DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updated_at DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  review Review @relation(fields: [review_id], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@unique([review_id, user_id])
+  @@index([user_id])
+  @@map("user_review_points")
+}
