@@ -20,6 +20,8 @@ import { UsersModule } from './modules/users/users.module';
     HealthModule,
     GamesModule,
     DevelopersModule,
+    UsersModule,
+    AuthModule,
   ],
   providers: [
     {
