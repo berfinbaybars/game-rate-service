@@ -18,12 +18,17 @@ const gameDetailInclude = {
 export class GamesRepository {
 	constructor(private readonly prisma: PrismaService) {}
 
-	count(): Promise<number> {
-		return this.prisma.game.count();
+	count(where: Prisma.GameWhereInput = {}): Promise<number> {
+		return this.prisma.game.count({ where });
 	}
 
-	async findMany(offset: number, limit: number): Promise<GameModel[]> {
+	async findMany(
+		offset: number,
+		limit: number,
+		where: Prisma.GameWhereInput = {},
+	): Promise<GameModel[]> {
 		const games = await this.prisma.game.findMany({
+			where,
 			skip: offset,
 			take: limit,
 			orderBy: { release_date: 'desc' },

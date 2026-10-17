@@ -1,6 +1,8 @@
 import {
 	IsDateString,
 	IsNumber,
+	IsInt,
+	Min,
 	IsOptional,
 	IsString,
 	MaxLength,
@@ -25,6 +27,7 @@ export class UpdateGameDto {
 	developer_id?: string;
 
 	@IsOptional()
-	@IsNumber()
-	publisher_id?: string;
+	@IsInt()
+	@Min(1)
+	publisher_id?: number | null;
 }

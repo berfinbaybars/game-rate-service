@@ -22,3 +22,24 @@ All resources expose `GET`, `GET /:id`, `POST`, `POST /:id`, and `DELETE /:id` u
 User create/update requests accept a plaintext `password` over the internal TLS connection. The service hashes it with scrypt and saves only the hash in the `users.password_hash` column; this value is never returned by user endpoints.
 
 `POST /api/v1/auth/login` accepts an `identifier` (username or email) and `password`. On success it returns the public user details and a newly issued opaque `authKey`. The server stores only a SHA-256 hash of that key in `auths`; the raw key is returned once.
+
+## Publishers and game relations
+
+Publisher create/update bodies accept `name` (required on create, maximum 255 characters),
+`founded_year` (1800 through the current year), and `bio` (maximum 500 characters).
+Updates may set `founded_year` and `bio` to `null` to clear them. Duplicate publisher
+names return `409`; missing publishers return `404`.
+
+`GET /api/v1/publishers/:id/games?page=1&limit=20` returns a paginated collection
+of games belonging to that publisher, including publisher and developer summaries.
+A missing publisher returns `404`; an existing publisher with no games returns an
+empty page.
+
+Game create/update bodies accept a positive integer `publisher_id` to assign a
+publisher. A nonexistent publisher returns `404`. Updating a game with
+`{"publisher_id": null}` removes the assignment; omitting the field preserves it.
+Deleting a publisher preserves its games and clears their `publisher_id` through
+the existing database relation (`ON DELETE SET NULL`). No schema migration is needed.
+
+Run `npm test -- --runInBand` for the HTTP integration tests, which mock database
+access, and `npm run build` to check compilation.

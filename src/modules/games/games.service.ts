@@ -2,11 +2,15 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { PaginationQueryDto } from '../../dto/pagination-query.dto';
 import { CreateGameDto } from '../../dto/games/create-game.dto';
 import { UpdateGameDto } from '../../dto/games/update-game.dto';
+import { PublishersRepository } from '../../repositories/publishers.repository';
 import { GamesRepository } from '../../repositories/games.repository';
 
 @Injectable()
 export class GamesService {
-	constructor(private readonly gamesRepository: GamesRepository) {}
+	constructor(
+		private readonly gamesRepository: GamesRepository,
+		private readonly publishersRepository: PublishersRepository,
+	) {}
 
 	async list(query: PaginationQueryDto) {
 		const offset = query.getOffset();
@@ -25,11 +29,10 @@ export class GamesService {
 	}
 
 	async create(dto: CreateGameDto) {
+		await this.validatePublisher(dto.publisher_id);
 		const game = await this.gamesRepository.create({
 			title: dto.title,
-			release_date: dto.release_date
-				? new Date(dto.release_date)
-				: undefined,
+			release_date: dto.release_date ? new Date(dto.release_date) : undefined,
 			description: dto.description,
 			developer: dto.developer_id
 				? { connect: { id: Number(dto.developer_id) } }
@@ -43,18 +46,20 @@ export class GamesService {
 
 	async update(id: number, dto: UpdateGameDto) {
 		await this.findOne(id);
+		await this.validatePublisher(dto.publisher_id);
 		const game = await this.gamesRepository.update(id, {
 			title: dto.title,
-			release_date: dto.release_date
-				? new Date(dto.release_date)
-				: undefined,
+			release_date: dto.release_date ? new Date(dto.release_date) : undefined,
 			description: dto.description,
 			developer: dto.developer_id
 				? { connect: { id: Number(dto.developer_id) } }
 				: undefined,
-			publisher: dto.publisher_id
-				? { connect: { id: Number(dto.publisher_id) } }
-				: undefined,
+			publisher:
+				dto.publisher_id === null
+					? { disconnect: true }
+					: dto.publisher_id !== undefined
+						? { connect: { id: dto.publisher_id } }
+						: undefined,
 		});
 		return game;
 	}
@@ -62,5 +67,13 @@ export class GamesService {
 	async remove(id: number) {
 		await this.findOne(id);
 		return this.gamesRepository.delete(id);
+	}
+
+	private async validatePublisher(
+		id: number | null | undefined,
+	): Promise<void> {
+		if (id != null && !(await this.publishersRepository.findById(id))) {
+			throw new NotFoundException('Publisher not found');
+		}
 	}
 }
