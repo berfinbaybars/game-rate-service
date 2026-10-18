@@ -1,3 +1,5 @@
+import { GenresRepository } from '../repositories/genres.repository';
+import { PlatformsRepository } from '../repositories/platforms.repository';
 import { Global, Module } from '@nestjs/common';
 import { DevelopersRepository } from '../repositories/developers.repository';
 import { AuthsRepository } from '../repositories/auths.repository';
@@ -15,6 +17,8 @@ import { PrismaService } from './prisma.service';
 		UsersRepository,
 		DevelopersRepository,
 		PublishersRepository,
+		GenresRepository,
+		PlatformsRepository,
 	],
 	exports: [
 		AuthsRepository,
@@ -22,6 +26,8 @@ import { PrismaService } from './prisma.service';
 		UsersRepository,
 		DevelopersRepository,
 		PublishersRepository,
+		GenresRepository,
+		PlatformsRepository,
 	],
 })
 export class PrismaModule {}

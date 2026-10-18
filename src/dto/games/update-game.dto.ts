@@ -1,3 +1,14 @@
+import { Type } from 'class-transformer';
+import {
+	IsArray,
+	ArrayUnique,
+	ValidateNested,
+	ValidateIf,
+} from 'class-validator';
+import {
+	GameGenreAssignmentDto,
+	GamePlatformAssignmentDto,
+} from './game-assignment.dto';
 import {
 	IsDateString,
 	IsNumber,
@@ -30,4 +41,16 @@ export class UpdateGameDto {
 	@IsInt()
 	@Min(1)
 	publisher_id?: number | null;
+	@ValidateIf((_object, value) => value !== undefined)
+	@IsArray()
+	@ArrayUnique((item: GameGenreAssignmentDto) => item?.genre_id)
+	@ValidateNested({ each: true })
+	@Type(() => GameGenreAssignmentDto)
+	genres?: GameGenreAssignmentDto[];
+	@ValidateIf((_object, value) => value !== undefined)
+	@IsArray()
+	@ArrayUnique((item: GamePlatformAssignmentDto) => item?.platform_id)
+	@ValidateNested({ each: true })
+	@Type(() => GamePlatformAssignmentDto)
+	platforms?: GamePlatformAssignmentDto[];
 }

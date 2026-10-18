@@ -6,6 +6,6 @@ ALTER TABLE "reviews"
   CHECK ("rating" >= 0 AND "rating" <= 10);
 
 -- A game can have at most one genre marked as primary.
-CREATE UNIQUE INDEX "game_genres_one_primary_genre_per_game"
+CREATE UNIQUE INDEX IF NOT EXISTS "game_genres_one_primary_genre_per_game"
   ON "game_genres" ("game_id")
   WHERE "is_primary" = true;

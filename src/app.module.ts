@@ -1,3 +1,5 @@
+import { GenresModule } from './modules/genres/genres.module';
+import { PlatformsModule } from './modules/platforms/platforms.module';
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
@@ -11,24 +13,26 @@ import { PrismaModule } from './prisma/prisma.module';
 import { UsersModule } from './modules/users/users.module';
 
 @Module({
-  imports: [
-    ConfigModule.forRoot({
-      isGlobal: true,
-      envFilePath: ['.env'],
-    }),
-    PrismaModule,
-    HealthModule,
-    GamesModule,
-    DevelopersModule,
-    PublishersModule,
-    UsersModule,
-    AuthModule,
-  ],
-  providers: [
-    {
-      provide: APP_GUARD,
-      useClass: InternalSecretGuard,
-    },
-  ],
+	imports: [
+		ConfigModule.forRoot({
+			isGlobal: true,
+			envFilePath: ['.env'],
+		}),
+		PrismaModule,
+		HealthModule,
+		GamesModule,
+		GenresModule,
+		PlatformsModule,
+		DevelopersModule,
+		PublishersModule,
+		UsersModule,
+		AuthModule,
+	],
+	providers: [
+		{
+			provide: APP_GUARD,
+			useClass: InternalSecretGuard,
+		},
+	],
 })
 export class AppModule {}

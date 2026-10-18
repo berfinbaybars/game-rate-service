@@ -1,0 +1,52 @@
+import {
+	Body,
+	Controller,
+	Delete,
+	Get,
+	Param,
+	Post,
+	Query,
+} from '@nestjs/common';
+import { CreateGenreDto } from '../../dto/genres/create-genre.dto';
+import { UpdateGenreDto } from '../../dto/genres/update-genre.dto';
+import { PaginationQueryDto } from '../../dto/pagination-query.dto';
+import { ParseIdPipe } from '../../common/pipes/parse-id.pipe';
+import { GenresService } from './genres.service';
+
+@Controller('genres')
+export class GenresController {
+	constructor(private readonly genresService: GenresService) {}
+
+	@Get()
+	list(@Query() query: PaginationQueryDto) {
+		return this.genresService.list(query);
+	}
+
+	@Get(':id')
+	findOne(@Param('id', ParseIdPipe) id: number) {
+		return this.genresService.findOne(id);
+	}
+
+	@Get(':id/games')
+	listGames(
+		@Param('id', ParseIdPipe) id: number,
+		@Query() query: PaginationQueryDto,
+	) {
+		return this.genresService.listGames(id, query);
+	}
+
+	@Post()
+	create(@Body() dto: CreateGenreDto) {
+		return this.genresService.create(dto);
+	}
+
+	@Post(':id')
+	update(@Param('id', ParseIdPipe) id: number, @Body() dto: UpdateGenreDto) {
+		return this.genresService.update(id, dto);
+	}
+
+	@Delete(':id')
+	remove(@Param('id', ParseIdPipe) id: number) {
+		return this.genresService.remove(id);
+	}
+}

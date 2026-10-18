@@ -1,6 +1,6 @@
 # Game Rate Service
 
-NestJS REST backend for the Game Rate application. It uses the repository-level Prisma schema at `../prisma/schema.prisma` and accepts requests only from the gateway via the `x-secret` header.
+NestJS REST backend for the Game Rate application. It uses the repository-level Prisma schema at `prisma/schema.prisma` and accepts requests only from the gateway via the `x-secret-gr8` header.
 
 ## Run locally
 
@@ -8,16 +8,16 @@ NestJS REST backend for the Game Rate application. It uses the repository-level 
 2. Start PostgreSQL: `docker compose -f docker.compose.yml up -d db`.
 3. Install packages: `npm install`.
 4. Generate the Prisma client: `npm run prisma:generate`.
-5. Run migrations: `npm run prisma:migrate -- --name initial_schema`.
+5. Run migrations: `npm run prisma:migrate`.
 6. Start the service: `npm run start:dev`.
 
 The service listens on `http://localhost:3000/api/v1`.
 
-`GET /health` is public for container probes. Other routes require `x-secret: <INTERNAL_API_SECRET>`.
+`GET /health` is public for container probes. Other routes require `x-secret-gr8: <INTERNAL_API_SECRET>`.
 
 ## REST endpoints
 
-All resources expose `GET`, `GET /:id`, `POST`, `POST /:id`, and `DELETE /:id` under `/api/v1/games`, `/users`, `/developers`, and `/publishers`. `POST /:id` updates an existing resource. Collection endpoints accept `page` (default `1`) and `limit` (default `20`); their offset is calculated internally by `PaginationQueryDto.getOffset()`.
+All resources expose `GET`, `GET /:id`, `POST`, `POST /:id`, and `DELETE /:id` under `/api/v1/games`, `/users`, `/developers`, `/publishers`, `/genres`, and `/platforms`. `POST /:id` updates an existing resource. Collection endpoints accept `page` (default `1`) and `limit` (default `20`); their offset is calculated internally by `PaginationQueryDto.getOffset()`.
 
 User create/update requests accept a plaintext `password` over the internal TLS connection. The service hashes it with scrypt and saves only the hash in the `users.password_hash` column; this value is never returned by user endpoints.
 
@@ -43,3 +43,38 @@ the existing database relation (`ON DELETE SET NULL`). No schema migration is ne
 
 Run `npm test -- --runInBand` for the HTTP integration tests, which mock database
 access, and `npm run build` to check compilation.
+
+## Genres, platforms, and assignments
+
+Genres and platforms support the same CRUD routes and pagination as publishers.
+`GET /api/v1/genres/:id/games` and `GET /api/v1/platforms/:id/games` return
+paginated games filtered by that category, or `404` if the category does not exist.
+
+Genre bodies accept `name` (required on create, nonblank, maximum 100 characters)
+and optional `description`. Platform bodies accept `name` with the same rules,
+optional `manufacturer` (100 characters), `release_year` (integer, 1800–9999),
+and `platform_type` (50 characters, free text). Updates can clear nullable fields
+with `null`; omitted fields are preserved. Names use the database's existing
+case-sensitive uniqueness rule. Duplicate names return `409`.
+
+Game create/update bodies accept assignments:
+
+```json
+{
+  "genres": [{ "genre_id": 1, "is_primary": true }],
+  "platforms": [{ "platform_id": 2, "release_date": "2026-10-01" }]
+}
+```
+
+On update, an omitted array preserves its assignments; `[]` clears them;
+a supplied array replaces them. Arrays cannot be `null`. Replacement is atomic,
+including other game fields in the request. Duplicate category IDs, invalid dates,
+and multiple primary genres return `400`; missing references return `404`.
+`is_primary` defaults to `false`; a platform assignment's release date is optional.
+Game lists and details include genre and platform summaries.
+
+Deleting a genre or platform removes its join records through database cascades
+and preserves the games. Apply the tracked migrations with `npm run prisma:migrate`
+in development, or `npx prisma migrate deploy` during deployment. The new migration
+installs the unique partial index enforcing at most one primary genre per game;
+it also supports databases where that index was installed manually.
