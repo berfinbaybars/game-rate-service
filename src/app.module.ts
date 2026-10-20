@@ -1,3 +1,4 @@
+import { ReviewsModule } from './modules/reviews/reviews.module';
 import { GenresModule } from './modules/genres/genres.module';
 import { PlatformsModule } from './modules/platforms/platforms.module';
 import { Module } from '@nestjs/common';
@@ -21,6 +22,7 @@ import { UsersModule } from './modules/users/users.module';
 		PrismaModule,
 		HealthModule,
 		GamesModule,
+		ReviewsModule,
 		GenresModule,
 		PlatformsModule,
 		DevelopersModule,

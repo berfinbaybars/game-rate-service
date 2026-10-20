@@ -1,3 +1,4 @@
+import { ReviewsRepository } from '../repositories/reviews.repository';
 import { GenresRepository } from '../repositories/genres.repository';
 import { PlatformsRepository } from '../repositories/platforms.repository';
 import { Global, Module } from '@nestjs/common';
@@ -13,6 +14,7 @@ import { PrismaService } from './prisma.service';
 	providers: [
 		PrismaService,
 		AuthsRepository,
+		ReviewsRepository,
 		GamesRepository,
 		UsersRepository,
 		DevelopersRepository,
@@ -22,6 +24,7 @@ import { PrismaService } from './prisma.service';
 	],
 	exports: [
 		AuthsRepository,
+		ReviewsRepository,
 		GamesRepository,
 		UsersRepository,
 		DevelopersRepository,

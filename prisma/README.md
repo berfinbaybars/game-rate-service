@@ -5,7 +5,11 @@
 1. Copy `.env.example` to `.env` and set a strong `POSTGRES_PASSWORD` (and the same password in `DATABASE_URL`).
 2. Start PostgreSQL with `docker compose -f docker.compose.yml up -d db`.
 3. Install Prisma in the NestJS project.
-4. Run `npm run prisma:migrate` to apply tracked migrations, including the primary-genre index.
-5. Run `prisma/sql/post_migration_constraints.sql` against the same database. It adds the review rating check. Its primary-genre index uses `IF NOT EXISTS` because tracked migrations now install that index.
+4. Run `npm run prisma:migrate` to apply tracked migrations, including the primary-genre index and integer review rating constraint.
+The legacy `prisma/sql/post_migration_constraints.sql` helper is no longer required; all constraints are installed by tracked migrations.
+
+Review ratings are integers from 1 to 10. The conversion migration aborts if existing rows contain fractional ratings or values outside that range. Resolve those rows deliberately before retrying. It preserves valid whole-number ratings and supports databases with the earlier manually installed range check.
+
+Run `npm run test:reviews:db` to validate the review migration and database constraints using `DATABASE_URL`. It creates an isolated schema inside a transaction and rolls back all changes.
 
 `Review.voteScore` is a cached net score (`LIKE` = +1 and `DISLIKE` = -1). Update it in the same transaction that creates, changes, or removes a `UserReviewPoint`.

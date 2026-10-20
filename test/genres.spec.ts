@@ -10,8 +10,9 @@ describe('Genre endpoints and game relations', () => {
 	let app: INestApplication;
 	let baseUrl: string;
 	const genre = { id: 1, name: 'Genre', description: null };
-	const game = { id: 10, title: 'Game', genre_id: 1 };
+	const game = { review_count: 0, average_rating: null, id: 10, title: 'Game', genre_id: 1 };
 	const prisma = {
+	review: { groupBy: jest.fn().mockResolvedValue([]) },
 		genre: {
 			count: jest.fn(),
 			findMany: jest.fn(),
@@ -54,6 +55,7 @@ describe('Genre endpoints and game relations', () => {
 
 	beforeEach(() => {
 		jest.resetAllMocks();
+	prisma.review.groupBy.mockResolvedValue([]);
 		prisma.genre.count.mockResolvedValue(1);
 		prisma.genre.findMany.mockResolvedValue([genre]);
 		prisma.genre.findUnique.mockResolvedValue(genre);

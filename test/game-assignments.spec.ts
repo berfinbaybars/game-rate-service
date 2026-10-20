@@ -10,9 +10,10 @@ describe('Game genre and platform assignments', () => {
 	let app: INestApplication;
 	let baseUrl: string;
 	const publisher = { id: 1, name: 'Publisher', founded_year: 2000, bio: null };
-	const game = { id: 10, title: 'Game', publisher_id: 1 };
+	const game = { review_count: 0, average_rating: null, id: 10, title: 'Game', publisher_id: 1 };
 	const tx: any = {};
 	const prisma = {
+	review: { groupBy: jest.fn().mockResolvedValue([]) },
 		$transaction: jest.fn(),
 		genre: { findUnique: jest.fn() },
 		platform: { findUnique: jest.fn() },
@@ -60,6 +61,7 @@ describe('Game genre and platform assignments', () => {
 
 	beforeEach(() => {
 		jest.resetAllMocks();
+	prisma.review.groupBy.mockResolvedValue([]);
 		Object.assign(tx, prisma);
 		prisma.$transaction.mockImplementation(async (work) => work(tx));
 		prisma.genre.findUnique.mockResolvedValue({ id: 1, name: 'RPG' });

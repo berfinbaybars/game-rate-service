@@ -155,7 +155,7 @@ model Review {
   id             Int   @id @default(autoincrement())
   game_id         Int   @map("game_id")
   user_id         Int   @map("user_id")
-  rating         Decimal  @db.Decimal(3, 2)
+  rating         Int
   content        String?  @db.Text
   vote_score      Int      @default(0) @map("vote_score")
   created_at      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
@@ -166,6 +166,8 @@ model Review {
   votes UserReviewPoint[]
 
   @@unique([game_id, user_id])
+  @@index([game_id, created_at(sort: Desc), id(sort: Desc)])
+  @@index([user_id, created_at(sort: Desc), id(sort: Desc)])
   @@index([user_id])
   @@map("reviews")
 }

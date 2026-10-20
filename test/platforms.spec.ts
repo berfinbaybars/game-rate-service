@@ -16,8 +16,9 @@ describe('Platform endpoints and game relations', () => {
 		release_year: null,
 		platform_type: null,
 	};
-	const game = { id: 10, title: 'Game', platform_id: 1 };
+	const game = { review_count: 0, average_rating: null, id: 10, title: 'Game', platform_id: 1 };
 	const prisma = {
+	review: { groupBy: jest.fn().mockResolvedValue([]) },
 		platform: {
 			count: jest.fn(),
 			findMany: jest.fn(),
@@ -60,6 +61,7 @@ describe('Platform endpoints and game relations', () => {
 
 	beforeEach(() => {
 		jest.resetAllMocks();
+	prisma.review.groupBy.mockResolvedValue([]);
 		prisma.platform.count.mockResolvedValue(1);
 		prisma.platform.findMany.mockResolvedValue([platform]);
 		prisma.platform.findUnique.mockResolvedValue(platform);

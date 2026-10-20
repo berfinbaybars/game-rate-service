@@ -10,8 +10,9 @@ describe('Publisher endpoints and game relations', () => {
   let app: INestApplication;
   let baseUrl: string;
   const publisher = { id: 1, name: 'Publisher', founded_year: 2000, bio: null };
-  const game = { id: 10, title: 'Game', publisher_id: 1 };
+  const game = { review_count: 0, average_rating: null, id: 10, title: 'Game', publisher_id: 1 };
   const prisma = {
+  review: { groupBy: jest.fn().mockResolvedValue([]) },
     publisher: {
       count: jest.fn(), findMany: jest.fn(), findUnique: jest.fn(),
       create: jest.fn(), update: jest.fn(), delete: jest.fn(),
@@ -40,6 +41,7 @@ describe('Publisher endpoints and game relations', () => {
 
   beforeEach(() => {
     jest.resetAllMocks();
+  prisma.review.groupBy.mockResolvedValue([]);
     prisma.publisher.count.mockResolvedValue(1);
     prisma.publisher.findMany.mockResolvedValue([publisher]);
     prisma.publisher.findUnique.mockResolvedValue(publisher);

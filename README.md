@@ -78,3 +78,38 @@ and preserves the games. Apply the tracked migrations with `npm run prisma:migra
 in development, or `npx prisma migrate deploy` during deployment. The new migration
 installs the unique partial index enforcing at most one primary genre per game;
 it also supports databases where that index was installed manually.
+
+## Reviews
+
+Ratings are integer numbers from **1 to 10**, inclusive. Review text is optional,
+nullable, and limited to 10,000 characters. Each user can review a game once.
+Apply the tracked integer-rating migration before using these endpoints; it stops
+if existing ratings are fractional or outside 1–10 rather than rounding them.
+
+- `POST /api/v1/reviews` accepts `{ "game_id": 1, "rating": 10, "content": "Great" }`.
+- `GET /api/v1/reviews/:id` returns a review and public author details.
+- `GET /api/v1/games/:id/reviews?page=1&limit=20` lists a game's reviews.
+- `GET /api/v1/users/:id/reviews?page=1&limit=20` lists a user's reviews.
+- `POST /api/v1/reviews/:id` updates `rating` and/or `content`.
+- `DELETE /api/v1/reviews/:id` removes a review and cascades its votes.
+
+Review writes require the gateway-authenticated `user-id` header in addition to
+`x-secret-gr8`. The author comes from that header; bodies cannot set `user_id`,
+and updates cannot change the game. Only the author may update/delete, including
+when the requester has an admin role. Missing identity returns `401`, another
+author returns `403`, duplicates return `409`, and missing references return `404`.
+
+Omitted update fields are preserved; `content: null` clears text. `rating: null`,
+fractions, numeric strings, and ratings outside 1–10 return `400`. Lists use newest
+creation time first with ID as a tie-breaker. Missing games/users return `404`;
+existing resources with no reviews return an empty page.
+
+Game reads and create/update responses include `review_count` and `average_rating`.
+Averages can be fractional and are `null` when there are no reviews. Collection
+summaries use one aggregate query for the returned games. Review authors expose
+only `id`, `username`, and `avatar_url`; email and credentials are excluded.
+
+Run `npm test -- --runInBand` and `npm run build` for application verification.
+`npm run test:reviews:db` additionally verifies the migration and database
+constraints against local `DATABASE_URL`, rolling back its isolated test schema.
+Voting mutations are deferred to the next phase.
