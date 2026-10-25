@@ -5,13 +5,16 @@ NestJS REST backend for the Game Rate application. It uses the repository-level 
 ## Run locally
 
 1. Set `POSTGRES_PASSWORD`, `DATABASE_URL`, and `INTERNAL_API_SECRET` in the repository-level `.env`.
-2. Start PostgreSQL: `docker compose -f docker.compose.yml up -d db`.
+2. Start PostgreSQL: `docker compose up -d db` (uses `compose.yaml`; data lives in the `pgdata` volume).
 3. Install packages: `npm install`.
 4. Generate the Prisma client: `npm run prisma:generate`.
 5. Run migrations: `npm run prisma:migrate`.
+   Then promote your first admin: `UPDATE users SET role = 'ADMIN' WHERE email = 'you@example.com';`
 6. Start the service: `npm run start:dev`.
 
-The service listens on `http://localhost:3000/api/v1`.
+The service listens on `http://localhost:3000/api/v1`. It refuses to start when `DATABASE_URL` or `INTERNAL_API_SECRET` is missing.
+
+To run the whole stack (database, migrations, service, gateway) in Docker, use `compose.yaml` in the parent `Game Rate` folder.
 
 `GET /health` is public for container probes. Other routes require `x-secret-gr8: <INTERNAL_API_SECRET>`.
 
@@ -21,7 +24,17 @@ All resources expose `GET`, `GET /:id`, `POST`, `POST /:id`, and `DELETE /:id` u
 
 User create/update requests accept a plaintext `password` over the internal TLS connection. The service hashes it with scrypt and saves only the hash in the `users.password_hash` column; this value is never returned by user endpoints.
 
-`POST /api/v1/auth/login` accepts an `identifier` (username or email) and `password`. On success it returns the public user details and a newly issued opaque `authKey`. The server stores only a SHA-256 hash of that key in `auths`; the raw key is returned once.
+`POST /api/v1/auth/verify` accepts `email` and `password` and returns `{ user }` (public fields plus `role` and `token_version`) or `401`. It creates no session: the gateway issues and owns JWTs. Emails are trimmed and lowercased on registration and lookup.
+
+## Roles and identity
+
+The gateway forwards `user-id` and `role` (`USER` or `ADMIN`) headers, which are trusted only after the `x-secret-gr8` check passes.
+
+- Catalog writes (`POST`/`DELETE` on games, developers, publishers, genres, platforms) require `ADMIN`: `401` without an identity, `403` for other roles.
+- `GET /users` is admin-only. `GET /users/:id` stays open to the gateway, which hides email from other users.
+- `POST /users/:id` and `DELETE /users/:id` require the user themselves or an admin. `POST /users/:id/password` is self-only, requires `currentPassword`, and increments `token_version`, which revokes every gateway token issued before.
+- `POST /users` is registration (used by gateway signup). Taken emails or usernames return `409`. Profile bodies use snake_case `avatar_url` (must be an http(s) URL).
+- Review writes require `user-id`; only the author may change a review.
 
 ## Publishers and game relations
 
@@ -35,9 +48,10 @@ of games belonging to that publisher, including publisher and developer summarie
 A missing publisher returns `404`; an existing publisher with no games returns an
 empty page.
 
-Game create/update bodies accept a positive integer `publisher_id` to assign a
-publisher. A nonexistent publisher returns `404`. Updating a game with
-`{"publisher_id": null}` removes the assignment; omitting the field preserves it.
+Game create/update bodies accept positive integer `publisher_id` and `developer_id`
+values. A nonexistent publisher or developer returns `404`. Updating a game with
+`null` for `publisher_id`, `developer_id`, `release_date` or `description` clears
+that field; omitting a field preserves it.
 Deleting a publisher preserves its games and clears their `publisher_id` through
 the existing database relation (`ON DELETE SET NULL`). No schema migration is needed.
 

@@ -1,14 +1,20 @@
 import {
 	BadRequestException,
+	ConflictException,
+	ForbiddenException,
 	Injectable,
 	NotFoundException,
 } from '@nestjs/common';
+import { Prisma } from '../../generated/prisma/client';
 import { PaginationQueryDto } from '../../dto/pagination-query.dto';
 import { CreateUserDto } from '../../dto/users/create-user.dto';
+import { UpdatePasswordDto } from '../../dto/users/update-password.dto';
 import { UpdateUserDto } from '../../dto/users/update-user.dto';
 import { UsersRepository } from '../../repositories/users.repository';
 import { PasswordHasher } from '../../security/password-hasher.service';
-import { UpdatePasswordDto } from 'src/dto/users/update-password.dto';
+import { UserRole, type Viewer } from '../../security/viewer';
+
+const TAKEN = 'Email or username is already taken';
 
 @Injectable()
 export class UsersService {
@@ -36,46 +42,65 @@ export class UsersService {
 			email: dto.email,
 			username: dto.username,
 		});
+		if (existingUser) throw new ConflictException(TAKEN);
 
-		if (existingUser) throw new BadRequestException('Invalid credentials');
-
-		return this.usersRepository.create({
-			...dto,
-			password_hash: await this.passwordHasher.hash(password),
-		});
+		return this.write(async () =>
+			this.usersRepository.create({
+				...dto,
+				password_hash: await this.passwordHasher.hash(password),
+			}),
+		);
 	}
 
-	async update(id: number, dto: UpdateUserDto) {
+	async update(id: number, viewer: Viewer, dto: UpdateUserDto) {
+		this.assertSelfOrAdmin(id, viewer);
 		await this.findOne(id);
-		return this.usersRepository.update(id, {
-			...dto,
-		});
+		return this.write(() => this.usersRepository.update(id, dto));
 	}
 
-	async updatePassword(id: number, dto: UpdatePasswordDto) {
-		await this.findOne(id);
+	async updatePassword(id: number, viewer: Viewer, dto: UpdatePasswordDto) {
+		// Self only: the current password is required, so admins can't use this for others.
+		if (viewer.id !== id)
+			throw new ForbiddenException('You can only change your own password');
 
 		const user = await this.usersRepository.findByIdPrivate(id);
-
 		if (!user) throw new NotFoundException('User not found');
 
 		const isPasswordValid = await this.passwordHasher.verify(
 			dto.currentPassword,
 			user.password_hash,
 		);
-
 		if (!isPasswordValid)
 			throw new BadRequestException('Current password is incorrect');
 
-		const password = dto.newPassword;
-
 		return this.usersRepository.update(id, {
-			password_hash: await this.passwordHasher.hash(password),
+			password_hash: await this.passwordHasher.hash(dto.newPassword),
+			// Invalidates every token the gateway issued before this change.
+			token_version: { increment: 1 },
 		});
 	}
 
-	async remove(id: number) {
+	async remove(id: number, viewer: Viewer) {
+		this.assertSelfOrAdmin(id, viewer);
 		await this.findOne(id);
-		return this.usersRepository.delete(id);
+		return this.write(() => this.usersRepository.delete(id));
+	}
+
+	private assertSelfOrAdmin(id: number, viewer: Viewer): void {
+		if (viewer.id !== id && viewer.role !== UserRole.ADMIN)
+			throw new ForbiddenException('You can only change your own account');
+	}
+
+	private async write<T>(operation: () => Promise<T>): Promise<T> {
+		try {
+			return await operation();
+		} catch (error) {
+			if (error instanceof Prisma.PrismaClientKnownRequestError) {
+				if (error.code === 'P2002') throw new ConflictException(TAKEN);
+				if (error.code === 'P2025')
+					throw new NotFoundException('User not found');
+			}
+			throw error;
+		}
 	}
 }

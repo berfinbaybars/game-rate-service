@@ -40,7 +40,7 @@ export class UsersRepository {
 
 	async findByEmailPrivate(email: string): Promise<UserModel | null> {
 		const user = await this.prisma.user.findUnique({
-			where: { email },
+			where: { email: email.trim().toLowerCase() },
 		});
 		return (user as UserModel) ?? null;
 	}

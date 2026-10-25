@@ -5,8 +5,10 @@ import {
 	MaxLength,
 	MinLength,
 } from 'class-validator';
+import { NormalizeEmail } from '../../common/transforms';
 
 export class LoginDto {
+	@NormalizeEmail()
 	@IsNotEmpty()
 	@IsEmail()
 	@MaxLength(255)

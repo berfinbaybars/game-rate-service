@@ -11,6 +11,7 @@ import { CreatePublisherDto } from '../../dto/publishers/create-publisher.dto';
 import { UpdatePublisherDto } from '../../dto/publishers/update-publisher.dto';
 import { PaginationQueryDto } from '../../dto/pagination-query.dto';
 import { ParseIdPipe } from '../../common/pipes/parse-id.pipe';
+import { Roles, UserRole } from '../../security/viewer';
 import { PublishersService } from './publishers.service';
 
 @Controller('publishers')
@@ -35,11 +36,13 @@ export class PublishersController {
 		return this.publishersService.listGames(id, query);
 	}
 
+	@Roles(UserRole.ADMIN)
 	@Post()
 	create(@Body() dto: CreatePublisherDto) {
 		return this.publishersService.create(dto);
 	}
 
+	@Roles(UserRole.ADMIN)
 	@Post(':id')
 	update(
 		@Param('id', ParseIdPipe) id: number,
@@ -48,6 +51,7 @@ export class PublishersController {
 		return this.publishersService.update(id, dto);
 	}
 
+	@Roles(UserRole.ADMIN)
 	@Delete(':id')
 	remove(@Param('id', ParseIdPipe) id: number) {
 		return this.publishersService.remove(id);

@@ -1,4 +1,13 @@
-import { IsEmail, IsNotEmpty, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import {
+  IsEmail,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  IsUrl,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
+import { NormalizeEmail } from '../../common/transforms';
 
 export class CreateUserDto {
   @IsString()
@@ -6,6 +15,7 @@ export class CreateUserDto {
   @MaxLength(50)
   username!: string;
 
+  @NormalizeEmail()
   @IsEmail()
   @MaxLength(255)
   email!: string;
@@ -21,7 +31,7 @@ export class CreateUserDto {
   bio?: string;
 
   @IsOptional()
-  @IsString()
+  @IsUrl({ protocols: ['http', 'https'], require_protocol: true })
   @MaxLength(500)
-  avatarUrl?: string;
+  avatar_url?: string;
 }

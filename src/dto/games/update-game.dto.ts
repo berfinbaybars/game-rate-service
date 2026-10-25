@@ -11,7 +11,6 @@ import {
 } from './game-assignment.dto';
 import {
 	IsDateString,
-	IsNumber,
 	IsInt,
 	Min,
 	IsOptional,
@@ -25,17 +24,20 @@ export class UpdateGameDto {
 	@MaxLength(255)
 	title?: string;
 
+	// null clears the value.
 	@IsOptional()
 	@IsDateString()
-	release_date?: string;
+	release_date?: string | null;
 
 	@IsOptional()
 	@IsString()
-	description?: string;
+	description?: string | null;
 
+	// null clears the developer on update.
 	@IsOptional()
-	@IsNumber()
-	developer_id?: string;
+	@IsInt()
+	@Min(1)
+	developer_id?: number | null;
 
 	@IsOptional()
 	@IsInt()

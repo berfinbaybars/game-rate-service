@@ -10,6 +10,7 @@ import {
 import { PaginationQueryDto } from '../../dto/pagination-query.dto';
 import { CreateGameDto } from '../../dto/games/create-game.dto';
 import { UpdateGameDto } from '../../dto/games/update-game.dto';
+import { DevelopersRepository } from '../../repositories/developers.repository';
 import { PublishersRepository } from '../../repositories/publishers.repository';
 import { GamesRepository } from '../../repositories/games.repository';
 
@@ -17,6 +18,7 @@ import { GamesRepository } from '../../repositories/games.repository';
 export class GamesService {
 	constructor(
 		private readonly gamesRepository: GamesRepository,
+		private readonly developersRepository: DevelopersRepository,
 		private readonly publishersRepository: PublishersRepository,
 		private readonly genresRepository: GenresRepository,
 		private readonly platformsRepository: PlatformsRepository,
@@ -39,7 +41,7 @@ export class GamesService {
 	}
 
 	async create(dto: CreateGameDto) {
-		await this.validatePublisher(dto.publisher_id);
+		await this.validateCompanies(dto);
 		await this.validateAssignments(dto);
 		const game = await this.write(() =>
 			this.gamesRepository.create({
@@ -48,10 +50,10 @@ export class GamesService {
 				release_date: dto.release_date ? new Date(dto.release_date) : undefined,
 				description: dto.description,
 				developer: dto.developer_id
-					? { connect: { id: Number(dto.developer_id) } }
+					? { connect: { id: dto.developer_id } }
 					: undefined,
 				publisher: dto.publisher_id
-					? { connect: { id: Number(dto.publisher_id) } }
+					? { connect: { id: dto.publisher_id } }
 					: undefined,
 			}),
 		);
@@ -60,26 +62,31 @@ export class GamesService {
 
 	async update(id: number, dto: UpdateGameDto) {
 		await this.findOne(id);
-		await this.validatePublisher(dto.publisher_id);
+		await this.validateCompanies(dto);
 		await this.validateAssignments(dto);
 		const game = await this.write(() =>
 			this.gamesRepository.update(id, {
 				...this.assignmentData(dto),
 				title: dto.title,
-				release_date: dto.release_date ? new Date(dto.release_date) : undefined,
+				release_date:
+					dto.release_date === undefined
+						? undefined
+						: dto.release_date === null
+							? null
+							: new Date(dto.release_date),
 				description: dto.description,
-				developer: dto.developer_id
-					? { connect: { id: Number(dto.developer_id) } }
-					: undefined,
-				publisher:
-					dto.publisher_id === null
-						? { disconnect: true }
-						: dto.publisher_id !== undefined
-							? { connect: { id: dto.publisher_id } }
-							: undefined,
+				developer: this.relationUpdate(dto.developer_id),
+				publisher: this.relationUpdate(dto.publisher_id),
 			}),
 		);
 		return game;
+	}
+
+	/** undefined leaves the relation alone, null clears it, a number re-points it. */
+	private relationUpdate(id: number | null | undefined) {
+		if (id === undefined) return undefined;
+		if (id === null) return { disconnect: true };
+		return { connect: { id } };
 	}
 
 	async remove(id: number) {
@@ -142,11 +149,18 @@ export class GamesService {
 		}
 	}
 
-	private async validatePublisher(
-		id: number | null | undefined,
+	private async validateCompanies(
+		dto: CreateGameDto | UpdateGameDto,
 	): Promise<void> {
-		if (id != null && !(await this.publishersRepository.findById(id))) {
-			throw new NotFoundException('Publisher not found');
-		}
+		const [developer, publisher] = await Promise.all([
+			dto.developer_id != null
+				? this.developersRepository.findById(dto.developer_id)
+				: true,
+			dto.publisher_id != null
+				? this.publishersRepository.findById(dto.publisher_id)
+				: true,
+		]);
+		if (!developer) throw new NotFoundException('Developer not found');
+		if (!publisher) throw new NotFoundException('Publisher not found');
 	}
 }

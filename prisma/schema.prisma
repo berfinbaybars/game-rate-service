@@ -7,6 +7,11 @@ datasource db {
   provider = "postgresql"
 }
 
+enum UserRole {
+  USER
+  ADMIN
+}
+
 enum ReviewVoteType {
   LIKE
   DISLIKE
@@ -42,29 +47,16 @@ model User {
   password_hash String  @map("password_hash") @db.VarChar(255)
   bio       String?   @db.Text
   avatar_url String?   @map("avatar_url") @db.VarChar(500)
+  role      UserRole  @default(USER)
+  // Bumped whenever existing gateway tokens must stop working (e.g. password change).
+  token_version Int    @default(0) @map("token_version")
   created_at DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updated_at DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   reviews     Review[]
   review_votes UserReviewPoint[]
-  auths       Auth[]
 
   @@map("users")
-}
-
-model Auth {
-  id          Int   @id @default(autoincrement())
-  user_id      Int   @map("user_id")
-  auth_key_hash String   @unique @map("auth_key_hash") @db.VarChar(64)
-  expires_at   DateTime @map("expires_at") @db.Timestamptz(6)
-  created_at   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updated_at   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
-
-  user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
-
-  @@index([user_id])
-  @@index([expires_at])
-  @@map("auths")
 }
 
 model Developer {

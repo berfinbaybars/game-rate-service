@@ -57,8 +57,10 @@ describe('Publisher endpoints and game relations', () => {
 
   afterAll(async () => { await app?.close(); });
 
+  // Catalog writes are admin-only; reads ignore identity.
+  const adminIdentity = { 'user-id': '1', role: 'ADMIN' };
   const request = (path: string, method = 'GET', body?: unknown) => fetch(`${baseUrl}${path}`, {
-    method, headers: { 'content-type': 'application/json', 'x-secret-gr8': 'test-internal-secret' },
+    method, headers: { 'content-type': 'application/json', 'x-secret-gr8': 'test-internal-secret', ...adminIdentity },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
 

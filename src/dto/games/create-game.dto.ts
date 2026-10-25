@@ -12,7 +12,6 @@ import {
 import {
 	IsDateString,
 	IsNotEmpty,
-	IsNumber,
 	IsInt,
 	Min,
 	IsOptional,
@@ -34,9 +33,11 @@ export class CreateGameDto {
 	@IsString()
 	description?: string;
 
+	// null clears the developer on update.
 	@IsOptional()
-	@IsNumber()
-	developer_id?: string;
+	@IsInt()
+	@Min(1)
+	developer_id?: number | null;
 
 	@IsOptional()
 	@IsInt()

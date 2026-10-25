@@ -11,6 +11,7 @@ import { CreateGenreDto } from '../../dto/genres/create-genre.dto';
 import { UpdateGenreDto } from '../../dto/genres/update-genre.dto';
 import { PaginationQueryDto } from '../../dto/pagination-query.dto';
 import { ParseIdPipe } from '../../common/pipes/parse-id.pipe';
+import { Roles, UserRole } from '../../security/viewer';
 import { GenresService } from './genres.service';
 
 @Controller('genres')
@@ -35,16 +36,19 @@ export class GenresController {
 		return this.genresService.listGames(id, query);
 	}
 
+	@Roles(UserRole.ADMIN)
 	@Post()
 	create(@Body() dto: CreateGenreDto) {
 		return this.genresService.create(dto);
 	}
 
+	@Roles(UserRole.ADMIN)
 	@Post(':id')
 	update(@Param('id', ParseIdPipe) id: number, @Body() dto: UpdateGenreDto) {
 		return this.genresService.update(id, dto);
 	}
 
+	@Roles(UserRole.ADMIN)
 	@Delete(':id')
 	remove(@Param('id', ParseIdPipe) id: number) {
 		return this.genresService.remove(id);

@@ -10,6 +10,7 @@ import { DevelopersModule } from './modules/developers/developers.module';
 import { HealthModule } from './modules/health/health.module';
 import { PublishersModule } from './modules/publishers/publishers.module';
 import { InternalSecretGuard } from './security/internal-secret.guard';
+import { RolesGuard } from './security/roles.guard';
 import { PrismaModule } from './prisma/prisma.module';
 import { UsersModule } from './modules/users/users.module';
 
@@ -34,6 +35,11 @@ import { UsersModule } from './modules/users/users.module';
 		{
 			provide: APP_GUARD,
 			useClass: InternalSecretGuard,
+		},
+		// Runs after the secret check, so forwarded identity headers are trusted here.
+		{
+			provide: APP_GUARD,
+			useClass: RolesGuard,
 		},
 	],
 })
