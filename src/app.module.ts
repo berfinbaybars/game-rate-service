@@ -12,6 +12,7 @@ import { PublishersModule } from './modules/publishers/publishers.module';
 import { InternalSecretGuard } from './security/internal-secret.guard';
 import { RolesGuard } from './security/roles.guard';
 import { PrismaModule } from './prisma/prisma.module';
+import { CacheModule } from './cache/cache.module';
 import { UsersModule } from './modules/users/users.module';
 
 @Module({
@@ -21,6 +22,7 @@ import { UsersModule } from './modules/users/users.module';
 			envFilePath: ['.env'],
 		}),
 		PrismaModule,
+		CacheModule,
 		HealthModule,
 		GamesModule,
 		ReviewsModule,

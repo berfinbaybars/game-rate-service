@@ -94,6 +94,7 @@ describe("Reviews", () => {
       data: { game_id: 1, user_id: 2, rating: 10, content: undefined },
       include: {
         user: { select: { id: true, username: true, avatar_url: true } },
+        game: { select: { id: true, title: true } },
       },
     });
   });
@@ -223,7 +224,7 @@ describe("Reviews", () => {
         total: 1,
         page: 2,
         limit: 3,
-        data: [review],
+        data: [{ ...review, viewer_vote: null }],
       });
       expect(prisma.review.count).toHaveBeenLastCalledWith({ where });
       expect(prisma.review.findMany).toHaveBeenLastCalledWith(
@@ -244,24 +245,22 @@ describe("Reviews", () => {
       data: [],
     });
   });
-  it("batches game rating summaries and returns null for unrated games", async () => {
-    prisma.game.findMany.mockResolvedValue([game, { id: 4, title: "Unrated" }]);
-    prisma.review.groupBy.mockResolvedValue([
-      { game_id: 1, _count: { _all: 2 }, _avg: { rating: 7.5 } },
+  it("reads denormalized rating stats and returns null for unrated games", async () => {
+    prisma.game.findMany.mockResolvedValue([
+      { ...game, review_count: 2, rating_sum: 15, average_rating: 7.5 },
+      { id: 4, title: "Unrated", review_count: 0, rating_sum: 0, average_rating: 0 },
     ]);
-    const result = await (await request("/games")).json();
-    expect(result.data[0]).toMatchObject({
+    prisma.game.findUnique.mockResolvedValue({
+      ...game,
       review_count: 2,
+      rating_sum: 15,
       average_rating: 7.5,
     });
-    expect(result.data[1]).toMatchObject({
-      review_count: 0,
-      average_rating: null,
-    });
-    expect(prisma.review.groupBy).toHaveBeenCalledTimes(1);
-    expect(prisma.review.groupBy).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { game_id: { in: [1, 4] } } }),
-    );
+    const result = await (await request("/games")).json();
+    expect(result.data[0]).toMatchObject({ review_count: 2, average_rating: 7.5 });
+    expect(result.data[1]).toMatchObject({ review_count: 0, average_rating: null });
+    expect(result.data[0]).not.toHaveProperty("rating_sum");
+    expect(prisma.review.groupBy).not.toHaveBeenCalled();
     expect(await (await request("/games/1")).json()).toMatchObject({
       review_count: 2,
       average_rating: 7.5,

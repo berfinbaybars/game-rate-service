@@ -10,6 +10,7 @@ import {
 import { CreateGenreDto } from '../../dto/genres/create-genre.dto';
 import { UpdateGenreDto } from '../../dto/genres/update-genre.dto';
 import { PaginationQueryDto } from '../../dto/pagination-query.dto';
+import { GameListQueryDto } from '../../dto/games/game-list-query.dto';
 import { ParseIdPipe } from '../../common/pipes/parse-id.pipe';
 import { Roles, UserRole } from '../../security/viewer';
 import { GenresService } from './genres.service';
@@ -25,13 +26,13 @@ export class GenresController {
 
 	@Get(':id')
 	findOne(@Param('id', ParseIdPipe) id: number) {
-		return this.genresService.findOne(id);
+		return this.genresService.get(id);
 	}
 
 	@Get(':id/games')
 	listGames(
 		@Param('id', ParseIdPipe) id: number,
-		@Query() query: PaginationQueryDto,
+		@Query() query: GameListQueryDto,
 	) {
 		return this.genresService.listGames(id, query);
 	}

@@ -170,11 +170,11 @@ describe('Genre endpoints and game relations', () => {
 			data: [game],
 		});
 		expect(prisma.game.count).toHaveBeenCalledWith({
-			where: { genres: { some: { genre_id: 1 } } },
+			where: { AND: [{ genres: { some: { genre_id: 1 } } }] },
 		});
 		expect(prisma.game.findMany).toHaveBeenCalledWith(
 			expect.objectContaining({
-				where: { genres: { some: { genre_id: 1 } } },
+				where: { AND: [{ genres: { some: { genre_id: 1 } } }] },
 				skip: 3,
 				take: 3,
 				include: expect.objectContaining({ genres: expect.any(Object) }),

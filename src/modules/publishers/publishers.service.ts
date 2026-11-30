@@ -6,44 +6,59 @@ import {
 import { Prisma } from '../../generated/prisma/client';
 import { CreatePublisherDto } from '../../dto/publishers/create-publisher.dto';
 import { UpdatePublisherDto } from '../../dto/publishers/update-publisher.dto';
-import { GamesRepository } from '../../repositories/games.repository';
+import { GameListQueryDto } from '../../dto/games/game-list-query.dto';
 import { PaginationQueryDto } from '../../dto/pagination-query.dto';
 import { PublishersRepository } from '../../repositories/publishers.repository';
+import { CacheService } from '../../cache/cache.service';
+import { GamesService } from '../games/games.service';
 
 @Injectable()
 export class PublishersService {
 	constructor(
 		private readonly publishersRepository: PublishersRepository,
-		private readonly gamesRepository: GamesRepository,
+		private readonly gamesService: GamesService,
+		private readonly cache: CacheService,
 	) {}
 
-	async list(query: PaginationQueryDto) {
-		const [total, publishers] = await Promise.all([
-			this.publishersRepository.count(),
-			this.publishersRepository.findMany(query.getOffset(), query.limit),
-		]);
-		return {
-			total,
+	list(query: PaginationQueryDto) {
+		const key = CacheService.keyFor('publishers', {
 			page: query.page,
 			limit: query.limit,
-			data: publishers,
-		};
+		});
+		return this.cache.wrap('catalog', key, async () => {
+			const [total, publishers] = await Promise.all([
+				this.publishersRepository.count(),
+				this.publishersRepository.findMany(query.getOffset(), query.limit),
+			]);
+			return {
+				total,
+				page: query.page,
+				limit: query.limit,
+				data: publishers,
+			};
+		});
 	}
 
+	/** Public read, served from cache. */
+	async get(id: number) {
+		const publisher = await this.cache.wrap('catalog', `publisher:${id}`, () =>
+			this.publishersRepository.findById(id),
+		);
+		if (!publisher) throw new NotFoundException('Publisher not found');
+		return publisher;
+	}
+
+	/** Uncached existence check used before writes. */
 	async findOne(id: number) {
 		const publisher = await this.publishersRepository.findById(id);
 		if (!publisher) throw new NotFoundException('Publisher not found');
 		return publisher;
 	}
 
-	async listGames(id: number, query: PaginationQueryDto) {
-		await this.findOne(id);
-		const where = { publisher_id: id };
-		const [total, games] = await Promise.all([
-			this.gamesRepository.count(where),
-			this.gamesRepository.findMany(query.getOffset(), query.limit, where),
-		]);
-		return { total, page: query.page, limit: query.limit, data: games };
+	async listGames(id: number, query: GameListQueryDto) {
+		await this.get(id);
+		query.publisher_id = id;
+		return this.gamesService.list(query);
 	}
 
 	async create(dto: CreatePublisherDto) {
@@ -60,9 +75,13 @@ export class PublishersService {
 		return this.write(() => this.publishersRepository.delete(id));
 	}
 
+	/** Runs a write, maps Prisma errors and invalidates cached catalog and game data. */
 	private async write<T>(operation: () => Promise<T>): Promise<T> {
 		try {
-			return await operation();
+			const result = await operation();
+			// Game responses embed publisher names, so both namespaces go stale.
+			await this.cache.invalidate('catalog', 'games');
+			return result;
 		} catch (error) {
 			if (error instanceof Prisma.PrismaClientKnownRequestError) {
 				if (error.code === 'P2002') {

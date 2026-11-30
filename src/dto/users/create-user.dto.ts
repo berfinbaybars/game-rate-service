@@ -4,14 +4,17 @@ import {
   IsOptional,
   IsString,
   IsUrl,
+  Matches,
   MaxLength,
   MinLength,
 } from 'class-validator';
+import { USERNAME_MESSAGE, USERNAME_PATTERN } from './username';
 import { NormalizeEmail } from '../../common/transforms';
 
 export class CreateUserDto {
   @IsString()
   @IsNotEmpty()
+  @Matches(USERNAME_PATTERN, { message: USERNAME_MESSAGE })
   @MaxLength(50)
   username!: string;
 

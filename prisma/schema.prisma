@@ -26,6 +26,11 @@ model Game {
   publisher_id Int?   @map("publisher_id")
   created_at   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updated_at   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  // Rating stats are maintained by the reviews_game_stats database trigger; never write them
+  // from application code. average_rating is 0 while review_count is 0 (the API returns null).
+  review_count   Int       @default(0) @map("review_count")
+  rating_sum     Int       @default(0) @map("rating_sum")
+  average_rating Float     @default(0) @map("average_rating")
 
   developer     Developer?   @relation(fields: [developer_id], references: [id], onDelete: SetNull)
   publisher     Publisher?   @relation(fields: [publisher_id], references: [id], onDelete: SetNull)
@@ -36,6 +41,11 @@ model Game {
   @@index([developer_id])
   @@index([publisher_id])
   @@index([release_date])
+  @@index([title])
+  @@index([average_rating(sort: Desc), review_count(sort: Desc), id(sort: Desc)])
+  @@index([review_count(sort: Desc), id(sort: Desc)])
+  // Case-insensitive substring search on title (requires the pg_trgm extension).
+  @@index([title(ops: raw("gin_trgm_ops"))], type: Gin, map: "games_title_trgm_idx")
   @@map("games")
 }
 
@@ -149,6 +159,7 @@ model Review {
   user_id         Int   @map("user_id")
   rating         Int
   content        String?  @db.Text
+  // Net LIKE(+1)/DISLIKE(-1) score, maintained by the user_review_points_vote_score trigger.
   vote_score      Int      @default(0) @map("vote_score")
   created_at      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updated_at      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -161,6 +172,8 @@ model Review {
   @@index([game_id, created_at(sort: Desc), id(sort: Desc)])
   @@index([user_id, created_at(sort: Desc), id(sort: Desc)])
   @@index([user_id])
+  @@index([game_id, vote_score(sort: Desc), id(sort: Desc)])
+  @@index([created_at(sort: Desc), id(sort: Desc)])
   @@map("reviews")
 }
 

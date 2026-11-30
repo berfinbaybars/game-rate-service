@@ -13,6 +13,7 @@ import { UpdateUserDto } from '../../dto/users/update-user.dto';
 import { UsersRepository } from '../../repositories/users.repository';
 import { PasswordHasher } from '../../security/password-hasher.service';
 import { UserRole, type Viewer } from '../../security/viewer';
+import { CacheService } from '../../cache/cache.service';
 
 const TAKEN = 'Email or username is already taken';
 
@@ -21,6 +22,7 @@ export class UsersService {
 	constructor(
 		private readonly usersRepository: UsersRepository,
 		private readonly passwordHasher: PasswordHasher,
+		private readonly cache: CacheService,
 	) {}
 
 	async list(query: PaginationQueryDto) {
@@ -83,7 +85,10 @@ export class UsersService {
 	async remove(id: number, viewer: Viewer) {
 		this.assertSelfOrAdmin(id, viewer);
 		await this.findOne(id);
-		return this.write(() => this.usersRepository.delete(id));
+		const user = await this.write(() => this.usersRepository.delete(id));
+		// The user's reviews were cascaded away, which changes game ratings.
+		await this.cache.invalidate('games');
+		return user;
 	}
 
 	private assertSelfOrAdmin(id: number, viewer: Viewer): void {

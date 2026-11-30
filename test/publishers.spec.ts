@@ -120,9 +120,9 @@ describe('Publisher endpoints and game relations', () => {
     const response = await request('/publishers/1/games?page=2&limit=3');
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ total: 1, page: 2, limit: 3, data: [game] });
-    expect(prisma.game.count).toHaveBeenCalledWith({ where: { publisher_id: 1 } });
+    expect(prisma.game.count).toHaveBeenCalledWith({ where: { AND: [{ publisher_id: 1 }] } });
     expect(prisma.game.findMany).toHaveBeenCalledWith(expect.objectContaining({
-      where: { publisher_id: 1 }, skip: 3, take: 3,
+      where: { AND: [{ publisher_id: 1 }] }, skip: 3, take: 3,
       include: expect.objectContaining({ publisher: { select: { id: true, name: true } } }),
     }));
   });

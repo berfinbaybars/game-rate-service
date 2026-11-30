@@ -47,3 +47,12 @@ export const CurrentViewer = createParamDecorator(
 		return viewer;
 	},
 );
+
+/**
+ * Injects the viewer when the gateway forwarded one, or null for anonymous requests.
+ * Used on public reads that add viewer-specific fields (e.g. the viewer's vote).
+ */
+export const OptionalViewer = createParamDecorator(
+	(_data: unknown, context: ExecutionContext): Viewer | null =>
+		parseViewer(context.switchToHttp().getRequest().headers),
+);

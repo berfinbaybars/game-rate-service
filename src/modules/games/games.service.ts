@@ -7,7 +7,8 @@ import {
 	Injectable,
 	NotFoundException,
 } from '@nestjs/common';
-import { PaginationQueryDto } from '../../dto/pagination-query.dto';
+import { GameListQueryDto } from '../../dto/games/game-list-query.dto';
+import { CacheService } from '../../cache/cache.service';
 import { CreateGameDto } from '../../dto/games/create-game.dto';
 import { UpdateGameDto } from '../../dto/games/update-game.dto';
 import { DevelopersRepository } from '../../repositories/developers.repository';
@@ -22,18 +23,52 @@ export class GamesService {
 		private readonly publishersRepository: PublishersRepository,
 		private readonly genresRepository: GenresRepository,
 		private readonly platformsRepository: PlatformsRepository,
+		private readonly cache: CacheService,
 	) {}
 
-	async list(query: PaginationQueryDto) {
-		const offset = query.getOffset();
-		const [total, games] = await Promise.all([
-			this.gamesRepository.count(),
-			this.gamesRepository.findMany(offset, query.limit),
-		]);
-
-		return { total, page: query.page, limit: query.limit, data: games };
+	/**
+	 * Filtered and sorted game page. Also backs the genre, platform, developer and publisher
+	 * game lists, which pass their id as a filter.
+	 */
+	list(query: GameListQueryDto) {
+		const { page, limit, q, genre_id, platform_id, developer_id, publisher_id } =
+			query;
+		const key = CacheService.keyFor('list', {
+			page,
+			limit,
+			q: q?.toLowerCase(),
+			genre_id,
+			platform_id,
+			developer_id,
+			publisher_id,
+			released_from: query.released_from,
+			released_to: query.released_to,
+			min_reviews: query.min_reviews,
+			sort: query.sort,
+			order: query.order,
+		});
+		return this.cache.wrap('games', key, () =>
+			this.gamesRepository.search(query),
+		);
 	}
 
+	/** Public read, served from cache. */
+	async get(id: number) {
+		const game = await this.cache.wrap('games', `game:${id}`, () =>
+			this.gamesRepository.findById(id),
+		);
+		if (!game) throw new NotFoundException('Game not found');
+		return game;
+	}
+
+	async ratingDistribution(id: number) {
+		await this.get(id);
+		return this.cache.wrap('games', `distribution:${id}`, () =>
+			this.gamesRepository.ratingDistribution(id),
+		);
+	}
+
+	/** Uncached existence check used before writes. */
 	async findOne(id: number) {
 		const game = await this.gamesRepository.findById(id);
 		if (!game) throw new NotFoundException('Game not found');
@@ -57,6 +92,7 @@ export class GamesService {
 					: undefined,
 			}),
 		);
+		await this.cache.invalidate('games');
 		return game;
 	}
 
@@ -79,6 +115,7 @@ export class GamesService {
 				publisher: this.relationUpdate(dto.publisher_id),
 			}),
 		);
+		await this.cache.invalidate('games');
 		return game;
 	}
 
@@ -91,7 +128,9 @@ export class GamesService {
 
 	async remove(id: number) {
 		await this.findOne(id);
-		return this.gamesRepository.delete(id);
+		const game = await this.gamesRepository.delete(id);
+		await this.cache.invalidate('games');
+		return game;
 	}
 
 	private assignmentData(dto: CreateGameDto | UpdateGameDto) {

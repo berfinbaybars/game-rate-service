@@ -10,6 +10,7 @@ import {
 import { CreatePublisherDto } from '../../dto/publishers/create-publisher.dto';
 import { UpdatePublisherDto } from '../../dto/publishers/update-publisher.dto';
 import { PaginationQueryDto } from '../../dto/pagination-query.dto';
+import { GameListQueryDto } from '../../dto/games/game-list-query.dto';
 import { ParseIdPipe } from '../../common/pipes/parse-id.pipe';
 import { Roles, UserRole } from '../../security/viewer';
 import { PublishersService } from './publishers.service';
@@ -25,13 +26,13 @@ export class PublishersController {
 
 	@Get(':id')
 	findOne(@Param('id', ParseIdPipe) id: number) {
-		return this.publishersService.findOne(id);
+		return this.publishersService.get(id);
 	}
 
 	@Get(':id/games')
 	listGames(
 		@Param('id', ParseIdPipe) id: number,
-		@Query() query: PaginationQueryDto,
+		@Query() query: GameListQueryDto,
 	) {
 		return this.publishersService.listGames(id, query);
 	}

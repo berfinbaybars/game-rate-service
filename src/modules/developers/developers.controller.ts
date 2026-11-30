@@ -8,6 +8,7 @@ import {
 	Query,
 } from '@nestjs/common';
 import { PaginationQueryDto } from '../../dto/pagination-query.dto';
+import { GameListQueryDto } from '../../dto/games/game-list-query.dto';
 import { CreateDeveloperDto } from '../../dto/developers/create-developer.dto';
 import { UpdateDeveloperDto } from '../../dto/developers/update-developer.dto';
 import { ParseIdPipe } from '../../common/pipes/parse-id.pipe';
@@ -25,7 +26,15 @@ export class DevelopersController {
 
 	@Get(':id')
 	findOne(@Param('id', ParseIdPipe) id: number) {
-		return this.developersService.findOne(id);
+		return this.developersService.get(id);
+	}
+
+	@Get(':id/games')
+	listGames(
+		@Param('id', ParseIdPipe) id: number,
+		@Query() query: GameListQueryDto,
+	) {
+		return this.developersService.listGames(id, query);
 	}
 
 	@Roles(UserRole.ADMIN)

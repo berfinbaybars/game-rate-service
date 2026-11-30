@@ -1,5 +1,5 @@
 import { Body, Controller, Delete, Get, Param, Post, Query } from '@nestjs/common';
-import { PaginationQueryDto } from '../../dto/pagination-query.dto';
+import { GameListQueryDto } from '../../dto/games/game-list-query.dto';
 import { CreateGameDto } from '../../dto/games/create-game.dto';
 import { UpdateGameDto } from '../../dto/games/update-game.dto';
 import { ParseIdPipe } from '../../common/pipes/parse-id.pipe';
@@ -11,13 +11,19 @@ export class GamesController {
   constructor(private readonly gamesService: GamesService) {}
 
   @Get()
-  list(@Query() query: PaginationQueryDto) {
+  list(@Query() query: GameListQueryDto) {
     return this.gamesService.list(query);
   }
 
   @Get(':id')
   findOne(@Param('id', ParseIdPipe) id: number) {
-    return this.gamesService.findOne(id);
+    return this.gamesService.get(id);
+  }
+
+  /** Review count per score (1-10) for the rating histogram. */
+  @Get(':id/rating-distribution')
+  ratingDistribution(@Param('id', ParseIdPipe) id: number) {
+    return this.gamesService.ratingDistribution(id);
   }
 
   @Roles(UserRole.ADMIN)

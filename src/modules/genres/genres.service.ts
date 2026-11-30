@@ -6,44 +6,59 @@ import {
 import { Prisma } from '../../generated/prisma/client';
 import { CreateGenreDto } from '../../dto/genres/create-genre.dto';
 import { UpdateGenreDto } from '../../dto/genres/update-genre.dto';
-import { GamesRepository } from '../../repositories/games.repository';
+import { GameListQueryDto } from '../../dto/games/game-list-query.dto';
 import { PaginationQueryDto } from '../../dto/pagination-query.dto';
 import { GenresRepository } from '../../repositories/genres.repository';
+import { CacheService } from '../../cache/cache.service';
+import { GamesService } from '../games/games.service';
 
 @Injectable()
 export class GenresService {
 	constructor(
 		private readonly genresRepository: GenresRepository,
-		private readonly gamesRepository: GamesRepository,
+		private readonly gamesService: GamesService,
+		private readonly cache: CacheService,
 	) {}
 
-	async list(query: PaginationQueryDto) {
-		const [total, genres] = await Promise.all([
-			this.genresRepository.count(),
-			this.genresRepository.findMany(query.getOffset(), query.limit),
-		]);
-		return {
-			total,
+	list(query: PaginationQueryDto) {
+		const key = CacheService.keyFor('genres', {
 			page: query.page,
 			limit: query.limit,
-			data: genres,
-		};
+		});
+		return this.cache.wrap('catalog', key, async () => {
+			const [total, genres] = await Promise.all([
+				this.genresRepository.count(),
+				this.genresRepository.findMany(query.getOffset(), query.limit),
+			]);
+			return {
+				total,
+				page: query.page,
+				limit: query.limit,
+				data: genres,
+			};
+		});
 	}
 
+	/** Public read, served from cache. */
+	async get(id: number) {
+		const genre = await this.cache.wrap('catalog', `genre:${id}`, () =>
+			this.genresRepository.findById(id),
+		);
+		if (!genre) throw new NotFoundException('Genre not found');
+		return genre;
+	}
+
+	/** Uncached existence check used before writes. */
 	async findOne(id: number) {
 		const genre = await this.genresRepository.findById(id);
 		if (!genre) throw new NotFoundException('Genre not found');
 		return genre;
 	}
 
-	async listGames(id: number, query: PaginationQueryDto) {
-		await this.findOne(id);
-		const where = { genres: { some: { genre_id: id } } };
-		const [total, games] = await Promise.all([
-			this.gamesRepository.count(where),
-			this.gamesRepository.findMany(query.getOffset(), query.limit, where),
-		]);
-		return { total, page: query.page, limit: query.limit, data: games };
+	async listGames(id: number, query: GameListQueryDto) {
+		await this.get(id);
+		query.genre_id = id;
+		return this.gamesService.list(query);
 	}
 
 	async create(dto: CreateGenreDto) {
@@ -60,9 +75,13 @@ export class GenresService {
 		return this.write(() => this.genresRepository.delete(id));
 	}
 
+	/** Runs a write, maps Prisma errors and invalidates cached catalog and game data. */
 	private async write<T>(operation: () => Promise<T>): Promise<T> {
 		try {
-			return await operation();
+			const result = await operation();
+			// Game responses embed genre names, so both namespaces go stale.
+			await this.cache.invalidate('catalog', 'games');
+			return result;
 		} catch (error) {
 			if (error instanceof Prisma.PrismaClientKnownRequestError) {
 				if (error.code === 'P2002') {

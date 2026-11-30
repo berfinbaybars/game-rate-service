@@ -14,4 +14,10 @@ Review ratings are integers from 1 to 10. The conversion migration aborts if exi
 
 Run `npm run test:reviews:db` to validate the review migration and database constraints using `DATABASE_URL`. It creates an isolated schema inside a transaction and rolls back all changes.
 
-`Review.voteScore` is a cached net score (`LIKE` = +1 and `DISLIKE` = -1). Update it in the same transaction that creates, changes, or removes a `UserReviewPoint`.
+The `20261130120000_listing_stats_and_votes` migration:
+
+- adds `games.review_count`, `games.rating_sum` and `games.average_rating` (0 while unrated), backfills them, and installs the `reviews_game_stats` trigger that keeps them in sync on every review insert, rating change and delete (cascades included);
+- recomputes `reviews.vote_score` from `user_review_points` and installs the `user_review_points_vote_score` trigger (`LIKE` = +1, `DISLIKE` = -1);
+- enables the `pg_trgm` extension (needs a role allowed to create extensions, e.g. the default `postgres` superuser) and adds indexes for title search and for rating, review-count and vote-score sorting.
+
+Never write these counter columns from application code; the triggers own them. Prisma does not track triggers, so they live only in the migration SQL.

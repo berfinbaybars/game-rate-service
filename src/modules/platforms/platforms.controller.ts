@@ -10,6 +10,7 @@ import {
 import { CreatePlatformDto } from '../../dto/platforms/create-platform.dto';
 import { UpdatePlatformDto } from '../../dto/platforms/update-platform.dto';
 import { PaginationQueryDto } from '../../dto/pagination-query.dto';
+import { GameListQueryDto } from '../../dto/games/game-list-query.dto';
 import { ParseIdPipe } from '../../common/pipes/parse-id.pipe';
 import { Roles, UserRole } from '../../security/viewer';
 import { PlatformsService } from './platforms.service';
@@ -25,13 +26,13 @@ export class PlatformsController {
 
 	@Get(':id')
 	findOne(@Param('id', ParseIdPipe) id: number) {
-		return this.platformsService.findOne(id);
+		return this.platformsService.get(id);
 	}
 
 	@Get(':id/games')
 	listGames(
 		@Param('id', ParseIdPipe) id: number,
-		@Query() query: PaginationQueryDto,
+		@Query() query: GameListQueryDto,
 	) {
 		return this.platformsService.listGames(id, query);
 	}

@@ -4,8 +4,8 @@ NestJS REST backend for the Game Rate application. It uses the repository-level 
 
 ## Run locally
 
-1. Set `POSTGRES_PASSWORD`, `DATABASE_URL`, and `INTERNAL_API_SECRET` in the repository-level `.env`.
-2. Start PostgreSQL: `docker compose up -d db` (uses `compose.yaml`; data lives in the `pgdata` volume).
+1. Set `POSTGRES_PASSWORD`, `DATABASE_URL`, and `INTERNAL_API_SECRET` in the repository-level `.env`. Optionally set `REDIS_URL` (see Caching).
+2. Start PostgreSQL and Redis: `docker compose up -d db redis` (uses `compose.yaml`; data lives in the `pgdata` volume).
 3. Install packages: `npm install`.
 4. Generate the Prisma client: `npm run prisma:generate`.
 5. Run migrations: `npm run prisma:migrate`.
@@ -34,7 +34,8 @@ The gateway forwards `user-id` and `role` (`USER` or `ADMIN`) headers, which are
 - `GET /users` is admin-only. `GET /users/:id` stays open to the gateway, which hides email from other users.
 - `POST /users/:id` and `DELETE /users/:id` require the user themselves or an admin. `POST /users/:id/password` is self-only, requires `currentPassword`, and increments `token_version`, which revokes every gateway token issued before.
 - `POST /users` is registration (used by gateway signup). Taken emails or usernames return `409`. Profile bodies use snake_case `avatar_url` (must be an http(s) URL).
-- Review writes require `user-id`; only the author may change a review.
+- Review writes and votes require `user-id`; only the author may change a review.
+- Usernames are 3–50 letters, digits or underscores.
 
 ## Publishers and game relations
 
@@ -119,11 +120,64 @@ creation time first with ID as a tie-breaker. Missing games/users return `404`;
 existing resources with no reviews return an empty page.
 
 Game reads and create/update responses include `review_count` and `average_rating`.
-Averages can be fractional and are `null` when there are no reviews. Collection
-summaries use one aggregate query for the returned games. Review authors expose
-only `id`, `username`, and `avatar_url`; email and credentials are excluded.
+Averages can be fractional and are `null` when there are no reviews. Both are stored
+on the `games` row and kept in sync by the `reviews_game_stats` database trigger, so
+they are correct for every write path (including cascades when a user or game is
+deleted) and can be sorted and indexed. Review authors expose only `id`, `username`,
+and `avatar_url`; email and credentials are excluded. Every review also includes
+`game: { id, title }`.
 
 Run `npm test -- --runInBand` and `npm run build` for application verification.
 `npm run test:reviews:db` additionally verifies the migration and database
 constraints against local `DATABASE_URL`, rolling back its isolated test schema.
-Voting mutations are deferred to the next phase.
+### Review votes and viewer data
+
+- `POST /api/v1/reviews/:id/vote` with `{ "vote_type": "LIKE" | "DISLIKE" }` sets or
+  changes the viewer's vote. Authors cannot vote on their own reviews (`403`).
+- `DELETE /api/v1/reviews/:id/vote` removes the viewer's vote (succeeds when there is none).
+
+Both require `user-id` and return the refreshed review. `vote_score` (LIKE = +1,
+DISLIKE = -1) is maintained by the `user_review_points_vote_score` trigger.
+
+Review reads are public. When the gateway forwards `user-id`, each review also carries
+`viewer_vote` (`LIKE`, `DISLIKE` or `null`); anonymous reads always get `null`.
+
+## Listing, sorting and search
+
+`GET /api/v1/games` and the per-category lists (`/genres/:id/games`,
+`/platforms/:id/games`, `/developers/:id/games`, `/publishers/:id/games`) accept:
+
+| Parameter | Meaning |
+|---|---|
+| `page`, `limit` | Pagination (limit 1–100) |
+| `q` | Case-insensitive title substring (max 100 chars, trigram-indexed) |
+| `genre_id`, `platform_id`, `developer_id`, `publisher_id` | Filters (the path id wins on category lists) |
+| `released_from`, `released_to` | Inclusive `YYYY-MM-DD` bounds on `release_date` |
+| `min_reviews` | Minimum `review_count` (useful for "top rated") |
+| `sort` | `release_date` (default), `title`, `average_rating`, `review_count`, `created_at` |
+| `order` | `asc` or `desc`; defaults to `asc` for `title`, `desc` otherwise |
+
+Undated games sort last; unrated games sort last when sorting by rating descending.
+
+`GET /api/v1/games/:id/rating-distribution` returns ten `{ rating, count }` buckets.
+
+Review lists (`/games/:id/reviews`, `/users/:id/reviews`, and the `GET /api/v1/reviews`
+feed) accept `sort` = `created_at` (default), `vote_score` or `rating`, and `order`
+(default `desc`). The feed also accepts `game_id` and `user_id` filters; the gateway
+uses `game_id` + `user_id` to find the viewer's own review of a game.
+
+Filtering and sorting live in `GamesRepository.search`, the single place to swap for
+OpenSearch later.
+
+## Caching
+
+Set `REDIS_URL` (e.g. `redis://localhost:6379`) to enable a read-through cache for game
+lists, game details, rating distributions, and genre/platform/developer/publisher lists
+and details. Entries live for `CACHE_TTL_SECONDS` (default 60). Writes invalidate whole
+namespaces by bumping a version key (`gr:ns:games`, `gr:ns:catalog`): review writes and
+user deletions bump `games`; catalog writes bump both. Review lists are not cached because
+they carry viewer-specific fields.
+
+Redis is optional. Without `REDIS_URL`, or while Redis is unreachable, requests go straight
+to PostgreSQL (a warning is logged at most every 30 seconds). If an invalidation is lost
+during an outage, stale entries expire after the TTL.

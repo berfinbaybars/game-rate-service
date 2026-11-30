@@ -181,11 +181,11 @@ describe('Platform endpoints and game relations', () => {
 			data: [game],
 		});
 		expect(prisma.game.count).toHaveBeenCalledWith({
-			where: { platforms: { some: { platform_id: 1 } } },
+			where: { AND: [{ platforms: { some: { platform_id: 1 } } }] },
 		});
 		expect(prisma.game.findMany).toHaveBeenCalledWith(
 			expect.objectContaining({
-				where: { platforms: { some: { platform_id: 1 } } },
+				where: { AND: [{ platforms: { some: { platform_id: 1 } } }] },
 				skip: 3,
 				take: 3,
 				include: expect.objectContaining({ platforms: expect.any(Object) }),
