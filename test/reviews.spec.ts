@@ -94,7 +94,7 @@ describe("Reviews", () => {
       data: { game_id: 1, user_id: 2, rating: 10, content: undefined },
       include: {
         user: { select: { id: true, username: true, avatar_url: true } },
-        game: { select: { id: true, title: true } },
+        game: { select: { id: true, title: true, cover_url: true } },
       },
     });
   });

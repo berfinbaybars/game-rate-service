@@ -15,6 +15,10 @@ import { DevelopersRepository } from '../../repositories/developers.repository';
 import { PublishersRepository } from '../../repositories/publishers.repository';
 import { GamesRepository } from '../../repositories/games.repository';
 
+export type CatalogFilter = Partial<
+	Pick<GameListQueryDto, 'genre_id' | 'platform_id' | 'developer_id' | 'publisher_id'>
+>;
+
 @Injectable()
 export class GamesService {
 	constructor(
@@ -68,6 +72,24 @@ export class GamesService {
 		);
 	}
 
+	/** Games sharing this game's primary genre, best rated first. */
+	async related(id: number, limit: number) {
+		await this.get(id);
+		return this.cache.wrap('games', `related:${id}:${limit}`, () =>
+			this.gamesRepository.related(id, limit),
+		);
+	}
+
+	/** Game, review and rating totals for one genre, platform, developer or publisher. */
+	stats(filter: CatalogFilter) {
+		const key = CacheService.keyFor('stats', filter);
+		return this.cache.wrap('games', key, () =>
+			this.gamesRepository.stats(
+				GamesRepository.whereFor(filter as GameListQueryDto),
+			),
+		);
+	}
+
 	/** Uncached existence check used before writes. */
 	async findOne(id: number) {
 		const game = await this.gamesRepository.findById(id);
@@ -84,6 +106,7 @@ export class GamesService {
 				title: dto.title,
 				release_date: dto.release_date ? new Date(dto.release_date) : undefined,
 				description: dto.description,
+				cover_url: dto.cover_url,
 				developer: dto.developer_id
 					? { connect: { id: dto.developer_id } }
 					: undefined,
@@ -111,6 +134,7 @@ export class GamesService {
 							? null
 							: new Date(dto.release_date),
 				description: dto.description,
+				cover_url: dto.cover_url,
 				developer: this.relationUpdate(dto.developer_id),
 				publisher: this.relationUpdate(dto.publisher_id),
 			}),

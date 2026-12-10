@@ -20,4 +20,6 @@ The `20261130120000_listing_stats_and_votes` migration:
 - recomputes `reviews.vote_score` from `user_review_points` and installs the `user_review_points_vote_score` trigger (`LIKE` = +1, `DISLIKE` = -1);
 - enables the `pg_trgm` extension (needs a role allowed to create extensions, e.g. the default `postgres` superuser) and adds indexes for title search and for rating, review-count and vote-score sorting.
 
+The `20261201120000_covers_and_name_search` migration adds `games.cover_url` and trigram indexes on developer and publisher names.
+
 Never write these counter columns from application code; the triggers own them. Prisma does not track triggers, so they live only in the migration SQL.

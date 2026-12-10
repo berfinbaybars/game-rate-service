@@ -61,6 +61,12 @@ export class DevelopersService {
 		return this.gamesService.list(query);
 	}
 
+	/** Number of games, reviews and the review-weighted average rating. */
+	async stats(id: number) {
+		await this.get(id);
+		return this.gamesService.stats({ developer_id: id });
+	}
+
 	async create(dto: CreateDeveloperDto) {
 		return this.write(() => this.developersRepository.create(dto));
 	}

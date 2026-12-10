@@ -24,6 +24,12 @@ export type GameView<T extends GameModel = GameModel> = Omit<
 	average_rating: number | null;
 };
 
+export interface CatalogStats {
+	game_count: number;
+	review_count: number;
+	average_rating: number | null;
+}
+
 export interface RatingBucket {
 	rating: number;
 	count: number;
@@ -99,6 +105,46 @@ export class GamesRepository {
 			rating: index + 1,
 			count: counts.get(index + 1) ?? 0,
 		}));
+	}
+
+	/**
+	 * Games sharing the game's primary genre (or any of its genres when none is primary),
+	 * best rated first. Empty when the game has no genres.
+	 */
+	async related(id: number, limit: number): Promise<GameView[]> {
+		const assignments = await this.prisma.gameGenre.findMany({
+			where: { game_id: id },
+			select: { genre_id: true, is_primary: true },
+		});
+		const primary = assignments.filter((genre) => genre.is_primary);
+		const genreIds = (primary.length ? primary : assignments).map(
+			(genre) => genre.genre_id,
+		);
+		if (!genreIds.length) return [];
+		return this.findMany(
+			0,
+			limit,
+			{ id: { not: id }, genres: { some: { genre_id: { in: genreIds } } } },
+			GamesRepository.orderFor({ sort: "average_rating", order: "desc" }),
+		);
+	}
+
+	/** Totals across the games matching where (e.g. one developer's games). */
+	async stats(where: Prisma.GameWhereInput): Promise<CatalogStats> {
+		const result = await this.prisma.game.aggregate({
+			where,
+			_count: { _all: true },
+			_sum: { review_count: true, rating_sum: true },
+		});
+		const reviewCount = result._sum.review_count ?? 0;
+		return {
+			game_count: result._count._all,
+			review_count: reviewCount,
+			// Weighted by review: every review counts once, however many games there are.
+			average_rating: reviewCount
+				? (result._sum.rating_sum ?? 0) / reviewCount
+				: null,
+		};
 	}
 
 	async create(data: Prisma.GameCreateInput): Promise<GameView> {

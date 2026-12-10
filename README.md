@@ -161,6 +161,25 @@ Undated games sort last; unrated games sort last when sorting by rating descendi
 
 `GET /api/v1/games/:id/rating-distribution` returns ten `{ rating, count }` buckets.
 
+`GET /api/v1/games/:id/related?limit=6` (max 20) returns games sharing the game's primary
+genre (any of its genres when none is primary), best rated first; empty without genres.
+
+`GET /api/v1/search?q=zel&limit=5` (max 20 per group) is the header quick-search:
+`{ query, games: { total, data }, developers: { total, data }, publishers: { total, data } }`.
+Games match on title (most reviewed first); developers and publishers on name (alphabetical).
+All three use trigram indexes.
+
+Stats endpoints:
+
+- `GET /api/v1/{genres|platforms|developers|publishers}/:id/stats` returns
+  `{ game_count, review_count, average_rating }`. The average is review-weighted (each
+  review counts once) and `null` without reviews.
+- `GET /api/v1/users/:id/stats` returns `{ review_count, average_rating, vote_score }`:
+  reviews written, the average rating given, and net votes received.
+
+Games accept an optional `cover_url` (absolute http(s) URL, max 500 characters) on
+create/update; `null` clears it. Review `game` refs include `cover_url`.
+
 Review lists (`/games/:id/reviews`, `/users/:id/reviews`, and the `GET /api/v1/reviews`
 feed) accept `sort` = `created_at` (default), `vote_score` or `rating`, and `order`
 (default `desc`). The feed also accepts `game_id` and `user_id` filters; the gateway
@@ -172,8 +191,9 @@ OpenSearch later.
 ## Caching
 
 Set `REDIS_URL` (e.g. `redis://localhost:6379`) to enable a read-through cache for game
-lists, game details, rating distributions, and genre/platform/developer/publisher lists
-and details. Entries live for `CACHE_TTL_SECONDS` (default 60). Writes invalidate whole
+lists, game details, rating distributions, related games, search results, catalog stats,
+and genre/platform/developer/publisher lists and details. User stats are not cached
+because votes change them. Entries live for `CACHE_TTL_SECONDS` (default 60). Writes invalidate whole
 namespaces by bumping a version key (`gr:ns:games`, `gr:ns:catalog`): review writes and
 user deletions bump `games`; catalog writes bump both. Review lists are not cached because
 they carry viewer-specific fields.

@@ -59,6 +59,12 @@ export class ReviewsController {
     return this.reviews.listForUser(id, query, viewer?.id);
   }
 
+  /** Review count, average rating given and net votes received. */
+  @Get("users/:id/stats")
+  userStats(@Param("id", ParseIdPipe) id: number) {
+    return this.reviews.userStats(id);
+  }
+
   @Post("reviews")
   create(@ViewerId(ViewerIdPipe) userId: number, @Body() dto: CreateReviewDto) {
     return this.reviews.create(userId, dto);

@@ -22,6 +22,8 @@ model Game {
   title       String    @db.VarChar(255)
   release_date DateTime? @db.Date
   description String?   @db.Text
+  // Absolute http(s) URL of the cover image (portrait, e.g. 600x900).
+  cover_url   String?   @map("cover_url") @db.VarChar(500)
   developer_id Int?   @map("developer_id")
   publisher_id Int?   @map("publisher_id")
   created_at   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
@@ -79,6 +81,8 @@ model Developer {
 
   games Game[]
 
+  // Case-insensitive substring search on name (requires the pg_trgm extension).
+  @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "developers_name_trgm_idx")
   @@map("developers")
 }
 
@@ -92,6 +96,8 @@ model Publisher {
 
   games Game[]
 
+  // Case-insensitive substring search on name (requires the pg_trgm extension).
+  @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "publishers_name_trgm_idx")
   @@map("publishers")
 }
 

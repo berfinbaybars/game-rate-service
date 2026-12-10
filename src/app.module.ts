@@ -13,6 +13,7 @@ import { InternalSecretGuard } from './security/internal-secret.guard';
 import { RolesGuard } from './security/roles.guard';
 import { PrismaModule } from './prisma/prisma.module';
 import { CacheModule } from './cache/cache.module';
+import { SearchModule } from './modules/search/search.module';
 import { UsersModule } from './modules/users/users.module';
 
 @Module({
@@ -32,6 +33,7 @@ import { UsersModule } from './modules/users/users.module';
 		PublishersModule,
 		UsersModule,
 		AuthModule,
+		SearchModule,
 	],
 	providers: [
 		{

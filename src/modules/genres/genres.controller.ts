@@ -29,6 +29,11 @@ export class GenresController {
 		return this.genresService.get(id);
 	}
 
+	@Get(':id/stats')
+	stats(@Param('id', ParseIdPipe) id: number) {
+		return this.genresService.stats(id);
+	}
+
 	@Get(':id/games')
 	listGames(
 		@Param('id', ParseIdPipe) id: number,

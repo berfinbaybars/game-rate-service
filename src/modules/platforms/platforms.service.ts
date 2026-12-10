@@ -61,6 +61,12 @@ export class PlatformsService {
 		return this.gamesService.list(query);
 	}
 
+	/** Number of games, reviews and the review-weighted average rating. */
+	async stats(id: number) {
+		await this.get(id);
+		return this.gamesService.stats({ platform_id: id });
+	}
+
 	async create(dto: CreatePlatformDto) {
 		return this.write(() => this.platformsRepository.create(dto));
 	}

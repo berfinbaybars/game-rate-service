@@ -61,6 +61,12 @@ export class GenresService {
 		return this.gamesService.list(query);
 	}
 
+	/** Number of games, reviews and the review-weighted average rating. */
+	async stats(id: number) {
+		await this.get(id);
+		return this.gamesService.stats({ genre_id: id });
+	}
+
 	async create(dto: CreateGenreDto) {
 		return this.write(() => this.genresRepository.create(dto));
 	}

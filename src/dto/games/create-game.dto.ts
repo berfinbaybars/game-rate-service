@@ -17,6 +17,7 @@ import {
 	IsOptional,
 	IsString,
 	MaxLength,
+	IsUrl,
 } from 'class-validator';
 
 export class CreateGameDto {
@@ -32,6 +33,12 @@ export class CreateGameDto {
 	@IsOptional()
 	@IsString()
 	description?: string;
+
+	// Absolute http(s) image URL.
+	@IsOptional()
+	@IsUrl({ protocols: ['http', 'https'], require_protocol: true })
+	@MaxLength(500)
+	cover_url?: string;
 
 	// null clears the developer on update.
 	@IsOptional()

@@ -7,7 +7,7 @@ import type { ReviewSortField } from "../dto/reviews/review-list-query.dto";
 
 const baseInclude = {
   user: { select: { id: true, username: true, avatar_url: true } },
-  game: { select: { id: true, title: true } },
+  game: { select: { id: true, title: true, cover_url: true } },
 } satisfies Prisma.ReviewInclude;
 
 /** Adds the viewer's own vote (at most one row) when a viewer is known. */
@@ -104,6 +104,21 @@ export class ReviewsRepository {
         include: baseInclude,
       }),
     );
+  }
+
+  /** Review activity of one author. vote_score is the net score their reviews received. */
+  async userStats(user_id: number) {
+    const result = await this.prisma.review.aggregate({
+      where: { user_id },
+      _count: { _all: true },
+      _avg: { rating: true },
+      _sum: { vote_score: true },
+    });
+    return {
+      review_count: result._count._all,
+      average_rating: result._avg.rating ?? null,
+      vote_score: result._sum.vote_score ?? 0,
+    };
   }
 
   /** Sets the viewer's vote. The vote_score trigger keeps reviews.vote_score in sync. */

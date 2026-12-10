@@ -56,6 +56,11 @@ export class ReviewsService {
 			throw new NotFoundException('User not found');
 		return this.list({ user_id: id }, query, viewerId);
 	}
+	async userStats(id: number) {
+		if (!(await this.users.findById(id)))
+			throw new NotFoundException('User not found');
+		return this.reviews.userStats(id);
+	}
 	private async list(
 		where: Prisma.ReviewWhereInput,
 		query: ReviewListQueryDto,

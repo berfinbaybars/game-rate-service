@@ -29,6 +29,11 @@ export class DevelopersController {
 		return this.developersService.get(id);
 	}
 
+	@Get(':id/stats')
+	stats(@Param('id', ParseIdPipe) id: number) {
+		return this.developersService.stats(id);
+	}
+
 	@Get(':id/games')
 	listGames(
 		@Param('id', ParseIdPipe) id: number,

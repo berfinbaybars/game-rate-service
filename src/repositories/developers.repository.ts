@@ -20,6 +20,25 @@ export class DevelopersRepository {
 		return developers;
 	}
 
+	/** Case-insensitive name search (trigram-indexed), alphabetical. */
+	async search(
+		query: string,
+		limit: number,
+	): Promise<{ total: number; data: DeveloperModel[] }> {
+		const where = {
+			name: { contains: query, mode: 'insensitive' },
+		} satisfies Prisma.DeveloperWhereInput;
+		const [total, data] = await Promise.all([
+			this.prisma.developer.count({ where }),
+			this.prisma.developer.findMany({
+				where,
+				take: limit,
+				orderBy: [{ name: 'asc' }, { id: 'asc' }],
+			}),
+		]);
+		return { total, data };
+	}
+
 	async findById(id: number): Promise<DeveloperModel | null> {
 		const developer = await this.prisma.developer.findUnique({
 			where: { id },

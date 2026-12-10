@@ -16,6 +16,7 @@ import {
 	IsOptional,
 	IsString,
 	MaxLength,
+	IsUrl,
 } from 'class-validator';
 
 export class UpdateGameDto {
@@ -32,6 +33,12 @@ export class UpdateGameDto {
 	@IsOptional()
 	@IsString()
 	description?: string | null;
+
+	// Absolute http(s) image URL. null clears the value.
+	@IsOptional()
+	@IsUrl({ protocols: ['http', 'https'], require_protocol: true })
+	@MaxLength(500)
+	cover_url?: string | null;
 
 	// null clears the developer on update.
 	@IsOptional()

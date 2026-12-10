@@ -29,6 +29,11 @@ export class PlatformsController {
 		return this.platformsService.get(id);
 	}
 
+	@Get(':id/stats')
+	stats(@Param('id', ParseIdPipe) id: number) {
+		return this.platformsService.stats(id);
+	}
+
 	@Get(':id/games')
 	listGames(
 		@Param('id', ParseIdPipe) id: number,
